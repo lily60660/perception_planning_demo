@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.vscode/browse.vc.db*
+.vscode/ipch/
+outputs/*.png
+outputs/*.csv
