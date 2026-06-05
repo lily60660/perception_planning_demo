@@ -1,167 +1,174 @@
-# Perception Planning Demo for USV / Mobile Robot Navigation
+# Perception Planning Demo
 
-这是一个面向水上无人船 / 移动机器人导航规划岗位的学习型 demo。项目用纯 Python 把感知、建图、定位、规划和动态风险评估的关键链路串起来，重点是让每个模块都能跑、能画图、能解释，而不是追求完整机器人系统。
+一个用 Python 编写的感知、建图、定位与路径规划学习项目。项目用可视化 demo 串起 2D LiDAR、栅格地图、A*、costmap、动态障碍物风险、GNSS/IMU EKF，以及简化 3D 点云到规划地图的流程。
 
-当前工程不依赖 ROS2，不引入 Open3D、PCL、scikit-learn 或 scipy；核心依赖只有 `numpy` 和 `matplotlib`。
+这个项目不是完整的 ROS2 / Nav2 / SLAM 系统，也不直接对接真实传感器数据。它更适合用来学习机器人导航链路中的核心概念，并作为个人 Python 工程练习项目展示。
 
-## 项目目标
+## 适合学习的知识点
 
-这个项目希望回答一个工程问题：机器人如何从传感器数据一步步得到可用于规划的地图、风险场、路径，以及定位误差又会如何反过来影响建图和规划。
+- Python 项目组织、脚本入口、模块拆分和类型标注
+- `numpy` 数组计算与基础数值仿真
+- `matplotlib` 可视化和结果图片保存
+- 2D LiDAR 扫描模拟、ray tracing 与占据栅格地图
+- A* 路径搜索、障碍物膨胀、distance field 与 costmap
+- 动态障碍物 CPA/TCPA 风险评估
+- GNSS/IMU 轨迹仿真、dead reckoning 与 EKF 融合
+- 点云 ROI 裁剪、voxel 下采样、简化聚类、bbox 提取和投影建图
+- 参数扫描、CSV 指标输出和结果对比
 
-总体技术链路如下：
+## 项目功能
+
+项目按 stage 组织，每个 stage 是一个可以独立运行的学习 demo：
+
+| Stage | 功能 | 运行脚本 | 主要输出 |
+| --- | --- | --- | --- |
+| 1 | 静态障碍物栅格地图与 A* 路径规划 | `python3 run_demo.py` | `outputs/stage1_astar_grid_map.png` |
+| 2 | 2D LiDAR 扫描模拟，并转为可规划栅格 | `python3 run_stage2_lidar_demo.py` | `outputs/stage2_lidar_to_astar.png` |
+| 3 | LiDAR hit points 欧式聚类与障碍物列表 | `python3 run_stage3_clustering_demo.py` | `outputs/stage3_lidar_clustering.png` |
+| 4 | ray tracing 生成 unknown/free/occupied 三态地图 | `python3 run_stage4_ray_tracing_demo.py` | `outputs/stage4_ray_tracing_unknown_grid.png` |
+| 5 | 多帧 LiDAR 融合建图与路径规划 | `python3 run_stage5_multiframe_mapping_demo.py` | `outputs/stage5_multiframe_mapping.png` |
+| 6 | distance field、costmap 与 cost-aware A* | `python3 run_stage6_costmap_demo.py` | `outputs/stage6_costmap_planning.png` |
+| 6.5 | `cost_weight` 参数扫描 | `python3 run_stage6_weight_sweep_demo.py` | CSV 与路径/指标图 |
+| 7A | 动态障碍物 CPA/TCPA 风险判断 | `python3 run_stage7a_dynamic_cpa_demo.py` | `outputs/stage7a_dynamic_cpa.png` |
+| 7B | 动态风险场叠加到规划 costmap | `python3 run_stage7b_dynamic_risk_planning_demo.py` | `outputs/stage7b_dynamic_risk_planning.png` |
+| 7C | 带时间维度的动态安全评估 | `python3 run_stage7c_time_aware_eval_demo.py` | CSV 与评估图 |
+| 8A | GNSS/IMU 仿真与 dead reckoning | `python3 run_stage8a_localization_sensor_demo.py` | `outputs/stage8a_localization_sensor_demo.png` |
+| 8B | GNSS + IMU EKF 定位融合 | `python3 run_stage8b_ekf_localization_demo.py` | `outputs/stage8b_ekf_localization_demo.png` |
+| 8C | EKF Q/R 参数扫描 | `python3 run_stage8c_ekf_tuning_demo.py` | CSV、heatmap 与轨迹图 |
+| 8D | bias-aware EKF 估计 IMU bias | `python3 run_stage8d_ekf_bias_demo.py` | `outputs/stage8d_ekf_bias_demo.png` |
+| 9 | 定位误差对建图与规划的影响 | `python3 run_stage9_pose_error_mapping_demo.py` | map/planning 对比图 |
+| 11A | 合成 3D PointCloud 数据源 | `python3 scripts/stage11a_synthetic_pointcloud_demo.py` | NPZ、3D scatter、BEV 图 |
+| 11B | 点云预处理、聚类与 3D bbox 提取 | `python3 scripts/stage11b_pointcloud_processing_demo.py` | bbox CSV 与可视化图 |
+| 11C | 3D bbox 投影到 2D planning grid 并规划 | `python3 scripts/stage11c_pointcloud_to_planning_demo.py` | planning map 与指标 CSV |
+| 11D | 点云到规划链路参数敏感性扫描 | `python3 scripts/stage11d_parameter_sweep_demo.py` | 参数扫描 CSV 与图 |
+
+运行结果会写入 `outputs/`。该目录是可再生成产物，默认不提交到 Git。
+
+## 目录结构
 
 ```text
-Sensor simulation
--> LiDAR scan / GNSS / IMU
--> occupancy mapping
--> costmap
--> A* / cost-aware planning
--> dynamic obstacle risk
--> localization fusion
--> pose error impact on mapping
+.
+├── README.md
+├── requirements.txt
+├── run_all_minimal.py
+├── run_demo.py
+├── run_stage*.py
+├── scripts/
+│   ├── stage11a_synthetic_pointcloud_demo.py
+│   ├── stage11b_pointcloud_processing_demo.py
+│   ├── stage11c_pointcloud_to_planning_demo.py
+│   └── stage11d_parameter_sweep_demo.py
+├── src/
+│   ├── astar.py
+│   ├── grid_map.py
+│   ├── lidar_sim.py
+│   ├── dynamic_obstacles.py
+│   ├── localization_*.py
+│   ├── pointcloud_*.py
+│   ├── visualize.py
+│   └── world.py
+└── docs/
+    ├── learning_summary.md
+    ├── interview_qa.md
+    └── ros2_migration_plan.md
 ```
 
-## 阶段总览
+## 环境要求
 
-| Stage | 主题 | 输入 | 输出 | 学到什么 | 运行脚本 | 输出图片 / 文件 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | 静态障碍物栅格地图 + A* | 几何障碍物、start、goal | occupancy grid、inflated grid、A* path | 障碍物如何变成规划栅格 | `python3 run_demo.py` | `outputs/stage1_astar_grid_map.png` |
-| 2 | 2D LiDAR 扫描模拟 | 连续世界、LiDAR pose | LaserScan、hit points、感知栅格 | LaserScan 原始数据如何转成障碍物点 | `python3 run_stage2_lidar_demo.py` | `outputs/stage2_lidar_to_astar.png` |
-| 3 | LiDAR hit points 聚类 | hit points | obstacle list、bbox、center | 从点级感知走向对象级表示 | `python3 run_stage3_clustering_demo.py` | `outputs/stage3_lidar_clustering.png` |
-| 4 | ray tracing 三态地图 | LaserScan rays | unknown/free/occupied grid | 为什么需要区分 unknown 和 free | `python3 run_stage4_ray_tracing_demo.py` | `outputs/stage4_ray_tracing_unknown_grid.png` |
-| 5 | 多帧 LiDAR 融合建图 | 多个 robot poses 的 scan | global trinary map、A* path | 多帧融合如何减少 unknown | `python3 run_stage5_multiframe_mapping_demo.py` | `outputs/stage5_multiframe_mapping.png` |
-| 6 | distance field / costmap | obstacle grid | distance field、costmap、cost-aware path | costmap 如何让路径远离障碍物 | `python3 run_stage6_costmap_demo.py` | `outputs/stage6_costmap_planning.png` |
-| 6.5 | cost_weight 参数扫描 | 多组 cost_weight | 路径指标 CSV、曲线图 | 安全性和路径长度如何权衡 | `python3 run_stage6_weight_sweep_demo.py` | `outputs/stage6_weight_sweep_metrics.csv`, `outputs/stage6_weight_sweep_paths.png`, `outputs/stage6_weight_sweep_metrics.png` |
-| 7A | CPA/TCPA 动态风险 | 动态障碍物状态 | CPA/TCPA、risk level | 如何判断未来最近会遇风险 | `python3 run_stage7a_dynamic_cpa_demo.py` | `outputs/stage7a_dynamic_cpa.png` |
-| 7B | 动态风险场 + 规划 | 动态障碍物预测轨迹 | combined costmap、动态风险路径 | 动态目标如何影响路径选择 | `python3 run_stage7b_dynamic_risk_planning_demo.py` | `outputs/stage7b_dynamic_risk_planning.png` |
-| 7C | 时间参数化动态安全评估 | 带时间戳的 ego path | clearance over time、动态安全指标 | 空间风险和时间风险的区别 | `python3 run_stage7c_time_aware_eval_demo.py` | `outputs/stage7c_time_aware_metrics.csv`, `outputs/stage7c_time_aware_eval.png` |
-| 8A | GNSS/IMU 仿真 + dead reckoning | true trajectory | GNSS、IMU、DR trajectory | 为什么纯 IMU 积分会漂移 | `python3 run_stage8a_localization_sensor_demo.py` | `outputs/stage8a_localization_sensor_demo.png` |
-| 8B | GNSS + IMU EKF | GNSS、IMU | fused trajectory、EKF error | 高频预测 + 低频校正的定位融合思想 | `python3 run_stage8b_ekf_localization_demo.py` | `outputs/stage8b_ekf_localization_demo.png` |
-| 8C | EKF Q/R 参数扫描 | 同一组 GNSS/IMU、多组 Q/R | tuning CSV、heatmap | Q/R 如何影响误差和平滑性 | `python3 run_stage8c_ekf_tuning_demo.py` | `outputs/stage8c_ekf_tuning_metrics.csv`, `outputs/stage8c_ekf_tuning_heatmap.png`, `outputs/stage8c_best_ekf_trajectory.png` |
-| 8D | bias-aware EKF | 带 bias 的 IMU、GNSS | position/velocity/bias estimate | 为什么要估计 IMU bias | `python3 run_stage8d_ekf_bias_demo.py` | `outputs/stage8d_ekf_bias_demo.png` |
-| 9 | 定位误差影响建图和规划 | true scan、不同 pose source | map quality metrics、A* paths | 定位误差如何导致地图错位并影响规划 | `python3 run_stage9_pose_error_mapping_demo.py` | `outputs/stage9_pose_error_maps.png`, `outputs/stage9_pose_error_planning.png` |
-| 11A | Synthetic 3D PointCloud 数据源 | 合成 3D 场景配置 | points/labels npz、3D scatter、BEV 投影 | 3D 点云如何作为后续 ROI、分割、聚类和建图的输入 | `python3 scripts/stage11a_synthetic_pointcloud_demo.py` | `outputs/stage11a_synthetic_pointcloud.npz`, `outputs/stage11a_synthetic_pointcloud_3d.png`, `outputs/stage11a_synthetic_pointcloud_bev.png` |
-| 11B | 3D 点云预处理 + 聚类 + bbox | Stage 11A points/labels | ROI 点云、下采样点云、obstacle clusters、3D bbox CSV | 原始点云如何变成规划器可消费的障碍物对象 | `python3 scripts/stage11b_pointcloud_processing_demo.py` | `outputs/stage11b_pointcloud_processing.png`, `outputs/stage11b_clusters_bbox.png`, `outputs/stage11b_object_list.csv` |
-| 11C | 3D bbox 投影到 planning grid + A* | Stage 11B object list | 2D occupancy grid、inflated grid、costmap、A* metrics | 3D 障碍物对象如何变成可规划地图和路径 | `python3 scripts/stage11c_pointcloud_to_planning_demo.py` | `outputs/stage11c_pointcloud_to_planning_map.png`, `outputs/stage11c_planning_metrics.csv` |
-| 11D | 点云到规划链路参数敏感性 | Stage 11A 点云、Stage 11B object list | 参数扫描 CSV、规划/感知 sweep 图 | voxel、cluster tolerance、inflation、cost_weight 如何影响结果 | `python3 scripts/stage11d_parameter_sweep_demo.py` | `outputs/stage11d_parameter_sweep_metrics.csv`, `outputs/stage11d_inflation_costweight_sweep.png`, `outputs/stage11d_perception_param_sweep.png` |
+- Python 3.10 或更高版本
+- 依赖：`numpy`、`matplotlib`
+- 当前项目不依赖 ROS2、Open3D、PCL、scikit-learn 或 scipy
 
-## 推荐运行顺序
+## 安装依赖
 
-如果想从感知到规划逐步理解：
-
-```zsh
-python3 run_demo.py
-python3 run_stage2_lidar_demo.py
-python3 run_stage3_clustering_demo.py
-python3 run_stage4_ray_tracing_demo.py
-python3 run_stage5_multiframe_mapping_demo.py
-python3 run_stage6_costmap_demo.py
-```
-
-如果重点看动态障碍物：
-
-```zsh
-python3 run_stage7a_dynamic_cpa_demo.py
-python3 run_stage7b_dynamic_risk_planning_demo.py
-python3 run_stage7c_time_aware_eval_demo.py
-```
-
-如果重点看定位融合：
-
-```zsh
-python3 run_stage8a_localization_sensor_demo.py
-python3 run_stage8b_ekf_localization_demo.py
-python3 run_stage8c_ekf_tuning_demo.py
-python3 run_stage8d_ekf_bias_demo.py
-```
-
-如果想看系统联动：
-
-```zsh
-python3 run_stage9_pose_error_mapping_demo.py
-```
-
-如果想看 3D 点云数据源：
-
-```zsh
-python3 scripts/stage11a_synthetic_pointcloud_demo.py
-python3 scripts/stage11b_pointcloud_processing_demo.py
-python3 scripts/stage11c_pointcloud_to_planning_demo.py
-python3 scripts/stage11d_parameter_sweep_demo.py
-```
-
-也可以运行一个最小代表流程：
-
-```zsh
-python3 run_all_minimal.py
-```
-
-## 环境和运行方法
-
-在工程目录下执行：
-
-```zsh
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-几个最推荐展示的脚本：
+如果你已经有可用的 Python 环境，也可以只执行：
 
-```zsh
+```bash
+pip install -r requirements.txt
+```
+
+## 运行方法
+
+推荐先运行最小展示流程：
+
+```bash
+python3 run_all_minimal.py
+```
+
+也可以单独运行某个 stage，例如：
+
+```bash
 python3 run_demo.py
 python3 run_stage5_multiframe_mapping_demo.py
 python3 run_stage7b_dynamic_risk_planning_demo.py
 python3 run_stage8d_ekf_bias_demo.py
-python3 run_stage9_pose_error_mapping_demo.py
+```
+
+3D 点云相关 stage 需要按顺序运行，因为后一个脚本会读取前一个脚本生成的数据：
+
+```bash
 python3 scripts/stage11a_synthetic_pointcloud_demo.py
 python3 scripts/stage11b_pointcloud_processing_demo.py
 python3 scripts/stage11c_pointcloud_to_planning_demo.py
 python3 scripts/stage11d_parameter_sweep_demo.py
 ```
 
-运行后图片和 CSV 会写入 `outputs/`。这些输出文件是可再生成产物，默认被 `.gitignore` 忽略。
+## 示例运行结果
 
-## 代表性结果总结
+运行 `python3 run_demo.py` 后，终端会输出类似：
 
-- 多帧 LiDAR 建图会逐步减少 unknown 区域，让全局 trinary map 更完整。
-- distance field / costmap 会让路径不只追求最短，还会倾向远离障碍物。
-- cost_weight 扫描可以量化路径长度和安全距离之间的权衡。
-- CPA/TCPA 可以用相对运动判断动态障碍物未来是否接近。
-- 动态风险场会让规划器避开动态目标的预测轨迹。
-- GNSS 低频但提供绝对位置，IMU 高频但积分会漂移。
-- EKF 通过 IMU 高频预测和 GNSS 低频校正抑制 dead reckoning 漂移。
-- bias-aware EKF 能估计 IMU 加速度 bias，并用 `imu_acc - estimated_bias` 改善长期预测。
-- 定位误差会让多帧 LiDAR 投影错位，使障碍物变厚、偏移或重影，进而影响 A* 规划。
-- Stage 11A 新增了合成 3D PointCloud 数据源，把水面/地面、箱体、圆柱、岸边/墙体、噪声和离群点统一保存为 `points(N, 3)` 与 `labels(N,)`，用于后续学习“3D 点云如何变成规划可用地图”。
-- Stage 11B 在 Stage 11A 点云上加入 ROI 裁剪、voxel 下采样、高度阈值水面/地面分割、欧式聚类和 3D bbox 提取，把点级数据转换成 obstacle list。
-- Stage 11C 把 3D bbox 的 x-y footprint 投影成 2D occupancy grid，经过 obstacle inflation 和 distance-based costmap 后接入 normal A* 与 cost-aware A*。由于默认 goal 靠近 wall_or_bank，脚本会检查 start/goal 是否落在 occupied 或 inflated grid，并在需要时切换到 fallback goal。
-- Stage 11D 扫描 voxel_size、cluster_tolerance、inflation_radius 和 cost_weight，让“点云处理参数”和“规划安全参数”对路径长度、安全距离、风险代价、聚类数量的影响可解释。
+```text
+world size: 20.0m x 20.0m
+resolution: 0.20 m/grid
+grid shape: (100, 100)
+whether path found: yes
+path length (m): 26.50
+output image path: .../outputs/stage1_astar_grid_map.png
+```
+
+运行 `python3 run_all_minimal.py` 会依次执行几个代表性 demo，并在每个 stage 完成后打印 `OK` 和输出文件路径。
+
+## 常见问题
+
+**1. 为什么运行后没有看到 `outputs/` 目录？**
+
+脚本运行时会自动创建 `outputs/`。如果脚本中途报错，请先确认依赖是否安装成功。
+
+**2. 为什么 Stage 11B/11C/11D 报缺少输入文件？**
+
+点云相关 stage 有依赖顺序。请先运行 Stage 11A 生成 `outputs/stage11a_synthetic_pointcloud.npz`，再运行 Stage 11B；Stage 11C/11D 还需要 Stage 11B 生成的 bbox CSV。
+
+**3. `python` 命令不可用怎么办？**
+
+在部分 Linux 环境里命令名是 `python3`。本项目 README 使用 `python3` 作为默认命令。
+
+**4. 这个项目可以直接用于真实机器人吗？**
+
+不建议。当前实现用于学习和可视化解释，没有真实传感器接口、闭环控制、实时系统处理和安全验证。
 
 ## 当前局限
 
-- 当前主链路仍以 2D 仿真为主，Stage 11A 只是合成 3D PointCloud 数据源，不是真实传感器数据。
-- 没有 ROS2 topic、node、launch、tf tree。
-- 没有真实 `LaserScan` / `PointCloud2` 消息接口。
-- Stage 11B 的高度阈值分割是教学近似，不是 RANSAC 平面分割；欧式聚类和 bbox 也还没有接入 A* 或 2D costmap 投影。
-- Stage 11C 是静态 bbox footprint 规划，没有真实 PointCloud2、多帧点云融合、动态障碍物 tracking 或严格时空规划。
-- Stage 11D 是小规模离线参数扫描，不是自动调参系统，也没有真实数据集上的统计验证。
-- 没有真实 GNSS 经纬度到 ENU / map 的转换。
-- 定位模块没有完整 yaw、姿态四元数、gyro bias 或重力补偿。
-- LiDAR 建图没有 scan matching、pose graph、loop closure 或概率 log-odds 更新。
-- 动态避碰不是严格时空优化，也没有速度规划和闭环重规划。
-- 没有 COLREGs 规则。
-- 当前不是完整 Nav2 / SLAM / robot_localization 系统。
+- 主要是离线仿真和教学 demo，不是完整机器人系统。
+- 没有 ROS2 node、topic、launch、tf tree 或真实 rosbag 回放。
+- 点云处理是简化实现，没有使用真实 `PointCloud2`、RANSAC 地面分割或多帧点云融合。
+- 定位模块没有完整姿态、四元数、gyro bias、重力补偿或地理坐标到 ENU 转换。
+- 动态避障不是严格时空优化，也没有速度规划、闭环重规划或 COLREGs 规则。
 
-## 后续扩展方向
+## 后续可改进方向
 
-- 将各模块 ROS2 节点化，并定义标准 topic / frame。
-- 对接 Nav2 costmap 的 layered costmap 思想。
-- 从 2D LaserScan 扩展到 3D 点云处理。
-- 使用真实 rosbag 数据回放 LiDAR、GNSS、IMU。
-- 加入 COLREGs 航行规则和更真实的无人船动力学。
-- 实现更完整的 EKF / UKF / 因子图定位。
-- 加入 scan matching、pose graph 和回环检测，向完整 SLAM 过渡。
+- 将核心模块封装成 ROS2 node，并补充标准 topic/frame 设计。
+- 接入真实 `LaserScan`、`PointCloud2`、GNSS 和 IMU 数据。
+- 增加概率 log-odds mapping、scan matching、pose graph 和 loop closure。
+- 将 costmap 设计扩展为 layered costmap。
+- 引入更完整的 EKF/UKF 或因子图定位。
+- 加入动态障碍物 tracking、速度规划和闭环重规划。
+- 补充单元测试和更稳定的命令行参数配置。
 
 ## 文档
 

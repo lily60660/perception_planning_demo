@@ -28,7 +28,7 @@ from src.grid_map import (
     make_planning_grid_from_trinary,
     merge_trinary_grids,
 )
-from src.lidar_sim import LidarConfig, polar_to_points, simulate_laserscan
+from src.lidar_sim import LidarConfig, simulate_laserscan
 from src.visualize import plot_costmap_stage6
 from src.world import create_demo_world
 
